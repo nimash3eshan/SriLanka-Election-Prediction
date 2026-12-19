@@ -56,7 +56,7 @@ SriLanka-Election-Prediction/
 ### Prerequisites
 
 - Python 3.8 or higher
-- TwitterAPI.io API key (for live data fetching)
+- A separate Blipbird API key for live X search (optional for CSV uploads)
 - Git
 
 ### Installation
@@ -75,9 +75,11 @@ SriLanka-Election-Prediction/
 3. **Set up environment variables**
    Create a `.env` file in the project root:
    ```env
-   TWITTER_API_IO_KEY= your_twitterapi.io_apikey_here
+   BLIPBIRD_API_KEY=your_blipbird_key_here
    BEARER_TOKEN= Token_from_https://developer.x.com/en/portal/projects-and-apps
    ```
+
+TwitterAPI.io has discontinued service. Both the downloader and the app use `BLIPBIRD_API_KEY` when present. The legacy `TWITTER_API_IO_KEY` is sent only to its original host. Search is metered, so review `MAX_PAGES` in the downloader before starting a large run. CSV uploads need neither key.
 
 ### Running the Applications
 
@@ -114,7 +116,7 @@ streamlit run "impact model/analysis-app-model-based.py"
 ## 🔧 Data Processing Pipeline
 
 ### 1. Data Extraction (`extract_tweets.py`)
-- Fetches tweets from TwitterAPI.io
+- Fetches posts using X advanced search
 - Searches for mentions of key politicians
 - Supports incremental data collection
 - Handles pagination and rate limiting

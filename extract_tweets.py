@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import requests
+from x_search import search_page
 import pandas as pd
 from dotenv import load_dotenv
 import os
@@ -8,15 +9,7 @@ import time
 # Load environment variables from .env file
 load_dotenv()
 
-# --- 1. SETUP: TWITTERAPI.IO & CONSTANTS ---
-
-# Load your API Key from the .env file
-API_KEY = os.getenv("TWITTER_API_IO_KEY")
-if not API_KEY:
-    raise ValueError("API Key not found. Please set TWITTER_API_IO_KEY in your .env file.")
-
-# The API endpoint for advanced search
-API_URL = "https://api.twitterapi.io/twitter/tweet/advanced_search"
+# --- 1. SETUP: X SEARCH & CONSTANTS ---
 
 # Define the columns for the CSV file
 COLS = ['id', 'created_at', 'target_politicians', 'source', 'original_text',
@@ -43,7 +36,6 @@ def main():
     print(f"Data will be saved incrementally to {OUTPUT_FILENAME}")
     print(f"The script will stop after fetching a maximum of {MAX_PAGES} pages.")
     
-    headers = {'X-API-Key': API_KEY}
     cursor = ""
     page_count = 0
     total_tweets_saved = 0
@@ -60,11 +52,7 @@ def main():
         }
         
         try:
-            response = requests.get(API_URL, headers=headers, params=params)
-            response.raise_for_status() 
-            data = response.json()
-            
-            tweets_on_page = data.get('tweets', [])
+            tweets_on_page, next_cursor = search_page(params)
             if not tweets_on_page:
                 print("No more tweets found on this page. Stopping.")
                 break
@@ -103,8 +91,8 @@ def main():
                 print(f"Total tweets saved so far: {total_tweets_saved}")
             
             # Check for pagination and update cursor
-            if data.get('has_next_page'):
-                cursor = data.get('next_cursor')
+            if next_cursor:
+                cursor = next_cursor
                 time.sleep(1) # Be respectful to the API
             else:
                 print("API indicates no more pages available. Stopping.")
