@@ -8,27 +8,25 @@ from textblob import TextBlob
 from deep_translator import GoogleTranslator
 import time
 import requests
-import os
+from x_search import search_page
 from dotenv import load_dotenv
 
 # Load environment variables
 load_dotenv()
 
 # --- Twitter API Helper ---
-def fetch_tweets_via_api(api_key: str, max_pages: int = 10, output_csv: str = 'tweets_download_incremental.csv'):
-    API_URL = "https://api.twitterapi.io/twitter/tweet/advanced_search"
+def fetch_tweets_via_api(max_pages: int = 10, output_csv: str = 'tweets_download_incremental.csv'):
     SEARCH_QUERY = '("Anura Kumara" OR AKD OR "Sajith" OR "Ranil" OR "Namal Rajapaksa") (lang:en OR lang:si) -filter:retweets'
     COLS = ['id', 'created_at', 'target_politicians', 'source', 'original_text',
             'clean_text', 'sentiment', 'polarity', 'subjectivity', 'lang',
             'favorite_count', 'retweet_count', 'original_author', 'possibly_sensitive',
             'hashtags', 'user_mentions', 'place', 'place_coord_boundaries']
 
-    headers = {'X-API-Key': api_key}
     cursor = ""
     page_count = 0
     all_pages = []
 
-    progress = st.progress(0, text="Fetching tweets from TwitterAPI.io...")
+    progress = st.progress(0, text="Fetching posts from X...")
 
     while page_count < max_pages:
         page_count += 1
@@ -39,11 +37,7 @@ def fetch_tweets_via_api(api_key: str, max_pages: int = 10, output_csv: str = 't
         }
 
         try:
-            response = requests.get(API_URL, headers=headers, params=params)
-            response.raise_for_status()
-            data = response.json()
-
-            tweets_on_page = data.get('tweets', [])
+            tweets_on_page, next_cursor = search_page(params)
             if not tweets_on_page:
                 break
 
@@ -68,14 +62,15 @@ def fetch_tweets_via_api(api_key: str, max_pages: int = 10, output_csv: str = 't
                 df_page = pd.DataFrame(page_data, columns=COLS)
                 all_pages.append(df_page)
 
-            if data.get('has_next_page'):
-                cursor = data.get('next_cursor')
+            if next_cursor:
+                cursor = next_cursor
                 progress.progress(page_count / max_pages, text=f"Page {page_count} fetched...")
                 time.sleep(1)
             else:
                 break
 
-        except requests.exceptions.RequestException:
+        except requests.exceptions.RequestException as error:
+            st.error(f"X search failed: {error}")
             break
 
     progress.empty()
@@ -144,7 +139,7 @@ st.set_page_config(page_title="Tweet Analysis For Election Results Prediction Sr
 st.title("🇱🇰 Tweet Analysis For Election Results Prediction - Sri Lanka")
 
 st.sidebar.header("🔄 Data Source")
-source_choice = st.sidebar.radio("Select data input method:", ["Upload CSV", "Fetch from TwitterAPI.io"])
+source_choice = st.sidebar.radio("Select data input method:", ["Upload CSV", "Fetch from X"])
 
 df = None
 
@@ -152,13 +147,9 @@ if source_choice == "Upload CSV":
     file = st.file_uploader("📁 Upload the CSV containing tweet data", type="csv")
     if file:
         df = pd.read_csv(file)
-elif source_choice == "Fetch from TwitterAPI.io":
+elif source_choice == "Fetch from X":
     if st.button("🚀 Fetch Tweets Now"):
-        api_key = os.getenv("TWITTER_API_IO_KEY")
-        if not api_key:
-            st.error("❌ API Key not found. Please set TWITTER_API_IO_KEY in .env")
-        else:
-            df = fetch_tweets_via_api(api_key)
+        df = fetch_tweets_via_api()
 
 # --- Proceed with analysis if df is loaded ---
 if df is not None and not df.empty:
